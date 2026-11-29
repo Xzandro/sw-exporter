@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, shell, Tray } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell, Tray } = require('electron');
 require('@electron/remote/main').initialize();
 const { createHash } = require('crypto');
 const { EOL } = require('os');
@@ -174,6 +174,10 @@ ipcMain.on('proxyIsRunning', (event) => {
 
 ipcMain.on('proxyGetInterfaces', (event) => {
   event.returnValue = proxy.getInterfaces();
+});
+
+ipcMain.on('copyToClipboard', (event, text) => {
+  clipboard.writeText(String(text));
 });
 
 ipcMain.on('proxyStart', (event, steamMode) => {
