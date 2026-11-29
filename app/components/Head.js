@@ -2,6 +2,7 @@ import React from 'react';
 
 import {
   Divider,
+  Dropdown,
   Grid,
   GridColumn,
   GridRow,
@@ -25,7 +26,7 @@ let config = remote.getGlobal('config');
 class Head extends React.Component {
   constructor() {
     super();
-    this.state = { proxyRunning: ipcRenderer.sendSync('proxyIsRunning'), modal: false };
+    this.state = { proxyRunning: ipcRenderer.sendSync('proxyIsRunning'), modal: false, selectedInterface: 0, ipCopied: false };
 
     Mousetrap.bind(['command+s', 'ctrl+s'], () => {
       this.toggleProxy();
@@ -45,6 +46,15 @@ class Head extends React.Component {
   componentWillUnmount() {
     ipcRenderer.removeAllListeners('proxyStarted');
     ipcRenderer.removeAllListeners('proxyStopped');
+    clearTimeout(this.ipCopiedTimeout);
+  }
+
+  copyToClipboard(text) {
+    if (!text) return;
+    ipcRenderer.send('copyToClipboard', text);
+    this.setState({ ipCopied: true });
+    clearTimeout(this.ipCopiedTimeout);
+    this.ipCopiedTimeout = setTimeout(() => this.setState({ ipCopied: false }), 1500);
   }
 
   toggleProxy() {
@@ -91,12 +101,34 @@ class Head extends React.Component {
   }
 
   render() {
-    const interfaces = ipcRenderer.sendSync('proxyGetInterfaces').map((interfaceEntry, i) => ({ key: i, text: interfaceEntry, value: i }));
+    const addresses = ipcRenderer.sendSync('proxyGetInterfaces');
+    const interfaces = addresses.map((interfaceEntry, i) => ({ key: i, text: interfaceEntry, value: i }));
+    const selectedInterface = this.state.selectedInterface < addresses.length ? this.state.selectedInterface : 0;
+    const selectedAddress = addresses[selectedInterface];
     return (
       <Menu className="main-menu" fixed="top">
         {!this.isSteamMode() && (
           <Menu.Item>
-            <Select label="Interfaces" options={interfaces} defaultValue={0} />
+            <Select
+              label="Interfaces"
+              options={interfaces}
+              value={selectedInterface}
+              onChange={(e, { value }) => this.setState({ selectedInterface: value })}
+            />
+            <Dropdown
+              button
+              className="icon"
+              icon={this.state.ipCopied ? 'check' : 'copy'}
+              title={this.state.ipCopied ? 'Copied!' : 'Copy proxy address'}
+              disabled={addresses.length === 0}
+              style={{ marginLeft: '0.5em' }}
+            >
+              <Dropdown.Menu>
+                <Dropdown.Item text="Copy IP" onClick={() => this.copyToClipboard(selectedAddress)} />
+                <Dropdown.Item text="Copy Port" onClick={() => this.copyToClipboard(String(config.Config.Proxy.port))} />
+                <Dropdown.Item text="Copy IP:Port" onClick={() => this.copyToClipboard(`${selectedAddress}:${config.Config.Proxy.port}`)} />
+              </Dropdown.Menu>
+            </Dropdown>
           </Menu.Item>
         )}
         <Menu.Item>
